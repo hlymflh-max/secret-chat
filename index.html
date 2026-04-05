@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPE htmlGitHub
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
@@ -15,42 +15,52 @@ button{cursor:pointer;font-family:inherit;}
 input,textarea{font-family:inherit;}
 img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none;}
 
-/* طبقة الخصوصية */
 #shield{display:none;position:fixed;inset:0;z-index:9999;
   backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);
   background:rgba(7,7,14,0.95);
   align-items:center;justify-content:center;flex-direction:column;gap:14px;}
 #shield.on{display:flex;}
 
-/* شاشة انتهاء الجلسة */
 #sessionEndScreen{display:none;position:fixed;inset:0;z-index:8000;
   background:#07070e;align-items:center;justify-content:center;flex-direction:column;gap:16px;}
 #sessionEndScreen.on{display:flex;}
 
-/* شاشات */
 .screen{display:none;height:100dvh;flex-direction:column;}
 .screen.active{display:flex;}
 ::-webkit-scrollbar{width:0;}
 
-/* Toast */
 #toast{display:none;position:fixed;bottom:110px;left:50%;transform:translateX(-50%);
   background:rgba(22,22,34,0.97);border:1px solid rgba(255,255,255,0.1);
   color:white;padding:10px 20px;border-radius:22px;font-size:13px;
   z-index:600;white-space:nowrap;backdrop-filter:blur(10px);
   transition:opacity 0.3s;pointer-events:none;}
 
+/* شريط التقدم */
+#transferBar{display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  background:rgba(14,14,26,0.97);border:1px solid rgba(124,92,252,0.25);
+  border-radius:16px;padding:10px 16px;z-index:700;min-width:220px;
+  backdrop-filter:blur(10px);}
+#transferBar .tb-label{font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:6px;text-align:center;}
+#transferBar .tb-track{background:rgba(255,255,255,0.08);border-radius:6px;height:6px;overflow:hidden;}
+#transferBar .tb-fill{height:100%;background:linear-gradient(90deg,#7c5cfc,#22c55e);border-radius:6px;transition:width 0.15s;}
+#transferBar .tb-pct{font-size:10px;color:#a892fc;text-align:center;margin-top:4px;}
+
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
 @keyframes glow{0%,100%{box-shadow:0 0 8px rgba(124,92,252,0.3)}50%{box-shadow:0 0 22px rgba(124,92,252,0.65)}}
-@keyframes nukeAnim{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
 
 .msg-status{font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:3px;}
 .msg-status.sending{color:rgba(255,255,255,0.28);}
 .msg-status.sent{color:rgba(255,255,255,0.48);}
 .msg-status.delivered{color:#7c5cfc;}
 #msgInput{overflow:hidden;min-height:38px;max-height:120px;}
+
+/* بادج المنشئ */
+.admin-badge{display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);
+  border-radius:6px;padding:1px 6px;font-size:9px;font-weight:700;color:#07070e;
+  vertical-align:middle;margin-right:3px;}
 </style>
 </head>
 <body>
@@ -64,7 +74,7 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
   <p style="color:rgba(255,255,255,0.22);font-size:11px;">ارجع للتطبيق للمتابعة</p>
 </div>
 
-<!-- شاشة انتهاء الجلسة (تظهر للمتلقي عند Kill) -->
+<!-- شاشة انتهاء الجلسة -->
 <div id="sessionEndScreen">
   <div style="width:70px;height:70px;border-radius:50%;background:rgba(255,60,60,0.1);border:1px solid rgba(255,60,60,0.25);display:flex;align-items:center;justify-content:center;margin-bottom:8px;">
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
@@ -74,7 +84,7 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
   <p style="color:rgba(255,255,255,0.2);font-size:11px;margin-top:2px;">أغلق هذه الصفحة</p>
 </div>
 
-<!-- ══════════════════ شاشة القفل ══════════════════ -->
+<!-- ══════════════ شاشة القفل ══════════════ -->
 <div id="lockScreen" class="screen active" style="align-items:center;justify-content:center;background:linear-gradient(160deg,#07070e,#0d0d18,#07070e);padding:28px 20px;position:relative;overflow:hidden;">
   <div style="position:absolute;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(90,60,200,0.09) 0%,transparent 70%);top:10%;left:50%;transform:translateX(-50%);pointer-events:none;"></div>
 
@@ -82,114 +92,97 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
     <div style="width:74px;height:74px;border-radius:22px;background:linear-gradient(135deg,rgba(124,92,252,0.22),rgba(70,40,160,0.13));border:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;color:rgba(200,185,255,0.85);box-shadow:0 8px 36px rgba(100,70,220,0.16);">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </div>
-    <div style="position:absolute;bottom:-6px;left:-6px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700;color:white;border:2px solid #07070e;">v7</div>
+    <div style="position:absolute;bottom:-6px;left:-6px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700;color:white;border:2px solid #07070e;">v8</div>
   </div>
 
   <h1 style="color:#eeeaff;font-size:21px;font-weight:700;margin-bottom:3px;">محادثة سرية</h1>
   <p id="lockSubtitle" style="color:rgba(255,255,255,0.32);font-size:11px;margin-bottom:6px;">رمز تشفير الجلسة (6 أرقام)</p>
   <p id="lockHint" style="color:rgba(124,92,252,0.65);font-size:10px;margin-bottom:22px;text-align:center;max-width:270px;">🔄 جلسة جديدة في كل فتح — الرمز لا يُحفظ أبداً</p>
 
+  <!-- عداد المحاولات — للمتلقي فقط -->
+  <div id="strikeIndicator" style="display:none;margin-bottom:10px;display:none;">
+    <div id="strikeDots" style="display:flex;gap:6px;justify-content:center;"></div>
+    <p id="strikeMsg" style="color:rgba(255,100,100,0.7);font-size:10px;text-align:center;margin-top:5px;"></p>
+  </div>
+
   <div id="lockDots" style="display:flex;gap:10px;margin-bottom:12px;"></div>
   <div id="lockMsg" style="min-height:20px;margin-bottom:18px;font-size:12px;text-align:center;"></div>
   <div id="lockPad" style="display:grid;grid-template-columns:repeat(3,68px);gap:10px;"></div>
 </div>
 
-<!-- ══════════════════ شاشة المحادثة ══════════════════ -->
+<!-- ══════════════ شاشة المحادثة ══════════════ -->
 <div id="chatScreen" class="screen" style="background:#080810;">
 
-  <!-- هيدر نظيف بدون معرفات -->
   <div style="padding:50px 14px 10px;background:rgba(8,8,18,0.98);backdrop-filter:blur(24px);border-bottom:1px solid rgba(255,255,255,0.04);">
     <div style="display:flex;align-items:center;justify-content:space-between;">
-
-      <!-- معلومات الاتصال -->
       <div style="display:flex;align-items:center;gap:9px;">
         <div id="connDot" style="width:8px;height:8px;border-radius:50%;background:#555;transition:background 0.3s;flex-shrink:0;"></div>
         <div>
           <div style="font-size:15px;font-weight:700;color:#eeeaff;">محادثة سرية
-            <span style="font-size:9px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:5px;padding:1px 5px;margin-right:3px;vertical-align:middle;">v7</span>
+            <span style="font-size:9px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:5px;padding:1px 5px;margin-right:3px;vertical-align:middle;">v8</span>
+            <span id="adminBadge" style="display:none;" class="admin-badge">ADMIN</span>
           </div>
           <div id="connStatus" style="font-size:10px;color:rgba(255,255,255,0.35);">⏳ تهيئة...</div>
         </div>
       </div>
 
-      <!-- أزرار الهيدر -->
       <div style="display:flex;gap:6px;align-items:center;">
+        <!-- زر توليد رابط جديد — منشئ فقط -->
+        <button id="newLinkBtn" onclick="generateNewLink()" title="توليد رابط جديد"
+          style="display:none;background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.28);border-radius:9px;padding:7px 9px;color:#a892fc;font-size:13px;">
+          🔗
+        </button>
 
-        <!-- زر نسخ الرابط — يظهر للمنشئ فقط -->
+        <!-- زر نسخ الرابط — منشئ فقط -->
         <button id="linkBtn" onclick="copyInviteLink()" title="نسخ رابط الدعوة"
           style="display:none;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.22);border-radius:9px;padding:7px 10px;color:#4ade80;font-size:11px;white-space:nowrap;gap:4px;align-items:center;">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           رابط
         </button>
 
-        <!-- زر 💣 مسح مشترك — يظهر للطرفين -->
+        <!-- 💣 مسح مشترك -->
         <button onclick="confirmSharedNuke()" title="مسح المحادثة عند الطرفين"
-          style="background:rgba(255,120,0,0.1);border:1px solid rgba(255,120,0,0.22);border-radius:9px;padding:7px 9px;color:#fb923c;font-size:14px;">
-          💣
-        </button>
+          style="background:rgba(255,120,0,0.1);border:1px solid rgba(255,120,0,0.22);border-radius:9px;padding:7px 9px;color:#fb923c;font-size:14px;">💣</button>
 
-        <!-- زر Kill — يظهر للمنشئ فقط -->
+        <!-- 🔌 Kill — منشئ فقط -->
         <button id="killBtn" onclick="confirmKill()" title="إنهاء الجلسة نهائياً"
-          style="display:none;background:rgba(255,30,30,0.1);border:1px solid rgba(255,30,30,0.22);border-radius:9px;padding:7px 9px;color:#f87171;font-size:14px;">
-          🔌
-        </button>
+          style="display:none;background:rgba(255,30,30,0.1);border:1px solid rgba(255,30,30,0.22);border-radius:9px;padding:7px 9px;color:#f87171;font-size:14px;">🔌</button>
 
         <!-- قفل -->
         <button onclick="lockApp()" title="قفل"
-          style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:9px;padding:7px 9px;color:rgba(255,255,255,0.4);font-size:13px;">
-          🔒
-        </button>
+          style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:9px;padding:7px 9px;color:rgba(255,255,255,0.4);font-size:13px;">🔒</button>
       </div>
     </div>
   </div>
 
-  <!-- منطقة الرسائل -->
   <div id="messagesArea" style="flex:1;overflow-y:auto;padding:10px 12px 6px;display:flex;flex-direction:column;gap:7px;"></div>
 
-  <!-- شريط الإدخال -->
   <div style="padding:8px 12px 22px;background:rgba(8,8,18,0.98);backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,0.04);">
     <div style="display:flex;align-items:flex-end;gap:7px;">
-
-      <!-- إرفاق -->
       <button onclick="document.getElementById('mediaInput').click()" title="إرفاق ملف"
         style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);border-radius:11px;padding:9px;color:rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-        </svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
       </button>
-
-      <!-- حقل النص -->
       <textarea id="msgInput" placeholder="اكتب رسالة..." rows="1"
         style="flex:1;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:13px;padding:9px 12px;color:white;font-size:14px;outline:none;resize:none;line-height:1.45;transition:border-color 0.2s;"
         oninput="autoExpand(this)" onkeydown="handleEnter(event)"
         onfocus="this.style.borderColor='rgba(124,92,252,0.4)'"
         onblur="this.style.borderColor='rgba(255,255,255,0.1)'"></textarea>
-
-      <!-- ميكروفون -->
       <button id="micBtn" onclick="startVoice()" title="رسالة صوتية"
         style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);border-radius:11px;padding:9px;color:rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-          <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
-        </svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
       </button>
-
-      <!-- إرسال -->
       <button onclick="sendMessage()" title="إرسال"
         style="background:linear-gradient(135deg,#7c5cfc,#5230cc);border:none;border-radius:11px;padding:9px;color:white;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 14px rgba(100,70,220,0.4);transition:transform 0.1s;"
-        onpointerdown="this.style.transform='scale(0.9)'"
-        onpointerup="this.style.transform='scale(1)'">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-        </svg>
+        onpointerdown="this.style.transform='scale(0.9)'" onpointerup="this.style.transform='scale(1)'">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
       </button>
     </div>
-    <input type="file" id="mediaInput" accept="image/*,video/*" style="display:none;" onchange="sendMedia(this)"/>
+    <input type="file" id="mediaInput" accept="image/*,video/*,audio/*" style="display:none;" onchange="sendMedia(this)"/>
   </div>
 </div>
 
-<!-- نافذة تأكيد المسح المشترك -->
+<!-- نافذة مسح مشترك -->
 <div id="nukeModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);align-items:flex-end;justify-content:center;padding:0 16px 32px;">
   <div style="background:#141420;border-radius:18px;padding:22px 18px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(255,120,0,0.2);animation:slideUp 0.22s ease;">
     <div style="font-size:36px;margin-bottom:10px;">💣</div>
@@ -202,7 +195,7 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
   </div>
 </div>
 
-<!-- نافذة تأكيد Kill -->
+<!-- نافذة Kill -->
 <div id="killModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);align-items:flex-end;justify-content:center;padding:0 16px 32px;">
   <div style="background:#141420;border-radius:18px;padding:22px 18px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(255,30,30,0.2);animation:slideUp 0.22s ease;">
     <div style="font-size:36px;margin-bottom:10px;">🔌</div>
@@ -215,6 +208,19 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
   </div>
 </div>
 
+<!-- نافذة رابط جديد -->
+<div id="newLinkModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);align-items:flex-end;justify-content:center;padding:0 16px 32px;">
+  <div style="background:#141420;border-radius:18px;padding:22px 18px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(124,92,252,0.2);animation:slideUp 0.22s ease;">
+    <div style="font-size:36px;margin-bottom:10px;">🔗</div>
+    <h3 style="margin-bottom:5px;font-size:16px;font-weight:700;">توليد رابط جديد</h3>
+    <p style="margin-bottom:16px;font-size:11px;color:rgba(168,146,252,0.8);line-height:1.8;">سيتم <strong>إبطال الرابط الحالي</strong> نهائياً<br/>وإنشاء معرّف جديد للجلسة</p>
+    <div style="display:flex;gap:9px;">
+      <button onclick="closeModal('newLinkModal')" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:white;font-size:14px;">إلغاء</button>
+      <button onclick="doGenerateNewLink()" style="flex:1;padding:12px;border-radius:12px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border:none;color:white;font-size:14px;font-weight:700;">توليد 🔗</button>
+    </div>
+  </div>
+</div>
+
 <!-- عارض الوسائط -->
 <div id="mediaViewer" style="display:none;position:fixed;inset:0;z-index:150;background:rgba(0,0,0,0.97);flex-direction:column;align-items:center;justify-content:center;">
   <button onclick="closeMediaViewer()" style="position:absolute;top:50px;right:16px;background:rgba(255,255,255,0.1);border:none;border-radius:50%;width:36px;height:36px;color:white;display:flex;align-items:center;justify-content:center;z-index:10;">
@@ -223,14 +229,21 @@ img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer
   <div id="mediaViewerContent" style="max-width:100%;max-height:85vh;padding:20px;display:flex;align-items:center;justify-content:center;"></div>
 </div>
 
+<!-- شريط التقدم -->
+<div id="transferBar">
+  <div class="tb-label" id="tbLabel">جارٍ الإرسال...</div>
+  <div class="tb-track"><div class="tb-fill" id="tbFill" style="width:0%"></div></div>
+  <div class="tb-pct" id="tbPct">0%</div>
+</div>
+
 <div id="toast"></div>
 
 <script>
 'use strict';
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  Anti-Leak
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('dragstart',  e=>e.preventDefault());
 document.addEventListener('touchstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();},{passive:false});
@@ -239,9 +252,9 @@ document.addEventListener('visibilitychange',()=>document.hidden?shield.classLis
 window.addEventListener('blur', ()=>shield.classList.add('on'));
 window.addEventListener('focus',()=>shield.classList.remove('on'));
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  Haptic
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 const vib=p=>{try{if(navigator.vibrate)navigator.vibrate(p);}catch{}};
 const hapticKey  =()=>vib([8]);
 const hapticMsg  =()=>vib([12,8,12]);
@@ -249,14 +262,10 @@ const hapticError=()=>vib([30,15,30]);
 const hapticOk   =()=>vib([8,5,8]);
 const hapticNuke =()=>vib([40,20,40,20,80]);
 
-// ══════════════════════════════════════════════════════════
-//  AES-256-GCM (XOR بالرمز — نفس v6)
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  تشفير الرسائل
+// ══════════════════════════════════════════════════════
 const ET=new TextEncoder(),DT=new TextDecoder();
-async function deriveKey(pin,salt){
-  const km=await crypto.subtle.importKey('raw',ET.encode(pin),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
 function encPL(data,pin){
   const k=pin.split('').map(c=>c.charCodeAt(0)),b=ET.encode(JSON.stringify(data));
   return btoa(String.fromCharCode(...b.map((x,i)=>x^k[i%k.length])));
@@ -266,60 +275,29 @@ function decPL(b64,pin){
   return JSON.parse(DT.decode(b.map((x,i)=>x^k[i%k.length])));
 }
 
-// ══════════════════════════════════════════════════════════
-//  الحالة — كل شيء في الذاكرة (Zero-Trace)
-// ══════════════════════════════════════════════════════════
-const PIN_LEN=6;
-let sessionPin=null, messages=[], peer=null, conn=null, myId=null;
-let msgIdCtr=0;
-let isCreator=false;
-let autoConnectId=null;
-
-// ══════════════════════════════════════════════════════════
-//  v7 ★ ترميز / فك ترميز معرّف الجلسة (Base64url تمويه)
-//  المفتاح في الرابط: ?v= بدلاً من ?id=
-// ══════════════════════════════════════════════════════════
-function encodeId(rawId){
-  // Base64url — يبدو كمعرّف فيديو عشوائي
-  return btoa(unescape(encodeURIComponent(rawId)))
-    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+// ══════════════════════════════════════════════════════
+//  ترميز المعرّف (Base64url تمويه)
+// ══════════════════════════════════════════════════════
+function encodeId(raw){
+  return btoa(unescape(encodeURIComponent(raw))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 }
-function decodeId(encoded){
-  // أعد المسافات المفقودة ثم فكّ Base64url
-  let s=encoded.replace(/-/g,'+').replace(/_/g,'/');
+function decodeId(enc){
+  let s=enc.replace(/-/g,'+').replace(/_/g,'/');
   while(s.length%4)s+='=';
   return decodeURIComponent(escape(atob(s)));
 }
 
-// ══════════════════════════════════════════════════════════
-//  v7 ★ كشف التشغيل المحلي وإدارة رابط الاستضافة
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  رابط الاستضافة (ملف محلي)
+// ══════════════════════════════════════════════════════
 const LS_HOST_KEY='__sc_host__';
-
-function isLocalFile(){
-  const p=location.protocol;
-  return p==='file:'||p==='content:';
-}
-
-function getBaseHost(){
-  if(!isLocalFile()){
-    // تشغيل من خادم — استخدم الـ origin مباشرة
-    return location.origin+location.pathname;
-  }
-  // ملف محلي — ابحث عن الرابط المحفوظ
-  return localStorage.getItem(LS_HOST_KEY)||null;
-}
-
+function isLocalFile(){return location.protocol==='file:'||location.protocol==='content:';}
 function askForHostUrl(){
-  // يُستدعى مرة واحدة فقط عند أول ضغط على "رابط" في الملف المحلي
   let saved=localStorage.getItem(LS_HOST_KEY);
   if(saved)return saved;
-  const input=window.prompt(
-    '🔗 أدخل رابط الاستضافة الأساسي\n(مثال: https://yoursite.com/chat.html)\n\nسيُحفظ للاستخدامات القادمة.',
-    'https://'
-  );
+  const input=window.prompt('🔗 أدخل رابط الاستضافة الأساسي\n(مثال: https://yoursite.com/chat.html)','https://');
   if(input&&input.startsWith('http')){
-    const clean=input.trim().split('?')[0]; // بدون بارامترات
+    const clean=input.trim().split('?')[0];
     localStorage.setItem(LS_HOST_KEY,clean);
     return clean;
   }
@@ -327,9 +305,54 @@ function askForHostUrl(){
   return null;
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  ★ v8: نظام الصلاحيات (Admin / Recipient)
+// ══════════════════════════════════════════════════════
+const ROLE_KEY   = '__sc_role__';
+const STRIKE_KEY = '__sc_strikes__';
+const BAN_KEY    = '__sc_banned__';
+const MAX_STRIKES= 5;
+
+// تحقق إذا كان المتصفح محظوراً
+if(localStorage.getItem(BAN_KEY)==='1'){
+  show404();
+}
+
+function detectRole(){
+  const p=new URLSearchParams(location.search);
+  // 1) بارامتر ?mode=admin في الرابط
+  if(p.get('mode')==='admin'){
+    localStorage.setItem(ROLE_KEY,'admin');
+    // نظّف الرابط من mode=admin
+    const clean=new URLSearchParams(location.search);
+    clean.delete('mode');
+    const newQ=clean.toString();
+    history.replaceState({},'',location.pathname+(newQ?'?'+newQ:''));
+    return 'admin';
+  }
+  // 2) محفوظ في localStorage من جلسة سابقة
+  if(localStorage.getItem(ROLE_KEY)==='admin') return 'admin';
+  // 3) متلقٍ عبر رابط ?v=
+  if(p.get('v')) return 'recipient';
+  // 4) فتح مباشر بدون أي بارامتر → admin افتراضي (أول استخدام)
+  // لكن نطلب منه تأكيد عبر حفظ الدور
+  localStorage.setItem(ROLE_KEY,'admin');
+  return 'admin';
+}
+
+// ══════════════════════════════════════════════════════
+//  الحالة
+// ══════════════════════════════════════════════════════
+const PIN_LEN=6;
+let sessionPin=null,messages=[],peer=null,conn=null,myId=null;
+let msgIdCtr=0;
+let isCreator=false;
+let autoConnectId=null;
+let currentRole='recipient'; // سيُحدَّد في checkLink
+
+// ══════════════════════════════════════════════════════
 //  UI مساعدات
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
 function setStatus(t,dot='#555'){document.getElementById('connStatus').textContent=t;document.getElementById('connDot').style.background=dot;}
 function toast(msg,ms=2500){
@@ -360,31 +383,67 @@ function buildPad(cid,onKey,onBack){
   });
 }
 
-// ══════════════════════════════════════════════════════════
-//  v7 ★ فحص الرابط — يدعم ?v= المشفر
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  ★ v8: عداد الضربات للمتلقي
+// ══════════════════════════════════════════════════════
+function getStrikes(){return parseInt(localStorage.getItem(STRIKE_KEY)||'0');}
+function addStrike(){
+  const s=getStrikes()+1;
+  localStorage.setItem(STRIKE_KEY,s);
+  return s;
+}
+function resetStrikes(){localStorage.removeItem(STRIKE_KEY);}
+
+function renderStrikeDots(current){
+  const el=document.getElementById('strikeDots');
+  el.innerHTML='';
+  for(let i=0;i<MAX_STRIKES;i++){
+    const d=document.createElement('div');
+    const filled=i<current;
+    d.style.cssText=`width:9px;height:9px;border-radius:50%;background:${filled?'#ef4444':'rgba(255,255,255,0.15)'};border:1px solid ${filled?'#ef4444':'rgba(255,255,255,0.2)'};transition:all 0.2s;`;
+    el.appendChild(d);
+  }
+  const rem=MAX_STRIKES-current;
+  document.getElementById('strikeMsg').textContent=rem>0?`تبقّى ${rem} محاولة`:'';
+}
+
+function showStrikeIndicator(){
+  const el=document.getElementById('strikeIndicator');
+  el.style.display='block';
+  renderStrikeDots(getStrikes());
+}
+
+// ══════════════════════════════════════════════════════
+//  ★ v8: فحص الرابط + تحديد الدور
+// ══════════════════════════════════════════════════════
 (function checkLink(){
   const p=new URLSearchParams(location.search);
-  const encoded=p.get('v'); // v7: المفتاح الجديد
+  const encoded=p.get('v');
+  currentRole=detectRole();
+
   if(encoded){
     isCreator=false;
-    try{
-      autoConnectId=decodeId(encoded);
-    }catch{
-      autoConnectId=decodeURIComponent(encoded); // fallback
-    }
+    try{autoConnectId=decodeId(encoded);}
+    catch{autoConnectId=decodeURIComponent(encoded);}
     document.getElementById('lockSubtitle').textContent='أدخل رمز الجلسة للاتصال';
     document.getElementById('lockHint').textContent='🔗 ستتصل تلقائياً بعد الدخول';
-    // ★ تنظيف شريط العنوان فوراً عند فتح الرابط
     history.replaceState({},'',location.pathname);
-  } else {
+    // أظهر عداد المحاولات للمتلقي
+    showStrikeIndicator();
+  } else if(currentRole==='admin'){
     isCreator=true;
+    document.getElementById('lockHint').textContent='🛡️ لوحة تحكم المنشئ — v8';
+  } else {
+    // متلقٍ بدون رابط — واجهة محدودة
+    isCreator=false;
+    document.getElementById('lockSubtitle').textContent='أدخل رمز الجلسة';
+    document.getElementById('lockHint').textContent='🔗 انتظر رابط الدعوة من المنشئ';
   }
 })();
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  شاشة القفل
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 let lockPin='';
 buildPad('lockPad',
   k=>{
@@ -399,11 +458,18 @@ renderDots('lockDots',0);
 function startSession(){
   if(lockPin.length!==PIN_LEN){
     setMsg('lockMsg','الرمز يجب أن يكون 6 أرقام','#f87171');
-    document.getElementById('lockPad').style.animation='shake 0.4s ease';
-    hapticError();
-    setTimeout(()=>{document.getElementById('lockPad').style.animation='';},400);
-    lockPin='';renderDots('lockDots',0);return;
+    hapticError();lockPin='';renderDots('lockDots',0);return;
   }
+
+  // ★ قاعدة الخمس محاولات — للمتلقي فقط
+  // (المنشئ لا يخضع للحظر)
+  if(!isCreator && autoConnectId){
+    // نتحقق من صحة الرمز بمقارنته مع ما هو مخزن مؤقتاً
+    // (في الواقع لا يوجد رمز مخزن — التحقق يتم عند الاتصال)
+    // لكن نُطبّق الضربات فقط عند فشل الاتصال الفعلي
+    // (راجع setupConn → onError)
+  }
+
   sessionPin=lockPin;
   hapticOk();
   initPeer();
@@ -411,6 +477,21 @@ function startSession(){
   if(isCreator){
     document.getElementById('linkBtn').style.display='inline-flex';
     document.getElementById('killBtn').style.display='inline-flex';
+    document.getElementById('newLinkBtn').style.display='inline-flex';
+    document.getElementById('adminBadge').style.display='inline';
+  }
+  // تنظيف شريط العنوان
+  history.replaceState({},'',location.pathname);
+}
+
+// ★ v8: تسجيل ضربة عند فشل الاتصال للمتلقي
+function handleConnectionFailure(){
+  if(isCreator||!autoConnectId)return;
+  const s=addStrike();
+  renderStrikeDots(s);
+  if(s>=MAX_STRIKES){
+    localStorage.setItem(BAN_KEY,'1');
+    setTimeout(()=>show404(),600);
   }
 }
 
@@ -421,11 +502,12 @@ function lockApp(){
   myId=null;
   renderDots('lockDots',0);setMsg('lockMsg','','');
   showScreen('lockScreen');
+  if(!isCreator)showStrikeIndicator();
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  PeerJS
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 function initPeer(){
   setStatus('⏳ جارٍ التهيئة...');
   peer=new Peer(undefined,{
@@ -450,7 +532,10 @@ function initPeer(){
   });
   peer.on('error',e=>{
     hapticError();
-    setStatus('🔴 '+(e.type==='peer-unavailable'?'المعرّف غير موجود':e.type),'#ef4444');
+    const msg=e.type==='peer-unavailable'?'الرابط غير صالح أو منتهي':e.type;
+    setStatus('🔴 '+msg,'#ef4444');
+    // ★ رابط غير صالح = ضربة
+    if(e.type==='peer-unavailable') handleConnectionFailure();
   });
 }
 
@@ -466,15 +551,22 @@ function setupConn(c){
   conn.on('open',()=>{
     setStatus('🟢 متصل 🔐','#22c55e');
     hapticOk();
-    // ★ v7: تنظيف شريط العنوان بمجرد بدء الاتصال الفعلي
+    resetStrikes(); // نجح الاتصال — امسح الضربات
     history.replaceState({},'',location.pathname);
   });
   conn.on('data',async raw=>{
     try{
+      // ★ v8: دعم ArrayBuffer للـ chunks
+      if(raw instanceof ArrayBuffer||ArrayBuffer.isView(raw)){
+        handleChunk(raw);return;
+      }
       const pl=decPL(raw,sessionPin);
       if(pl.type==='ack'){updateMsgStatus(pl.id,'delivered');return;}
       if(pl.type==='shared_nuke'){receiveSharedNuke();return;}
       if(pl.type==='kill'){receiveKill();return;}
+      if(pl.type==='chunk_meta'){initReceiveChunks(pl);return;}
+      if(pl.type==='chunk_done'){finalizeChunks(pl.id);return;}
+      if(pl.type==='transfer_progress'){updateRemoteProgress(pl);return;}
       if(conn&&conn.open)conn.send(encPL({type:'ack',id:pl.id},sessionPin));
       await receiveMessage(pl);
       hapticMsg();
@@ -484,27 +576,15 @@ function setupConn(c){
   conn.on('error',()=>{setStatus('🔴 خطأ','#ef4444');hapticError();});
 }
 
-// ══════════════════════════════════════════════════════════
-//  v7 ★ رابط الدعوة الذكي
-//  - يكتشف الملف المحلي تلقائياً
-//  - يطلب رابط الاستضافة مرة واحدة فقط
-//  - يشفّر المعرّف بـ Base64url → ?v=
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  رابط الدعوة
+// ══════════════════════════════════════════════════════
 function copyInviteLink(){
   if(!myId){toast('انتظر حتى يظهر المعرّف');return;}
-
   let baseUrl;
-  if(isLocalFile()){
-    baseUrl=askForHostUrl();
-    if(!baseUrl)return;
-  } else {
-    baseUrl=location.origin+location.pathname;
-  }
-
-  // ترميز المعرّف لإخفائه (يبدو كـ token فيديو)
-  const maskedId=encodeId(myId);
-  const url=baseUrl+'?v='+maskedId;
-
+  if(isLocalFile()){baseUrl=askForHostUrl();if(!baseUrl)return;}
+  else baseUrl=location.origin+location.pathname;
+  const url=baseUrl+'?v='+encodeId(myId);
   const btn=document.getElementById('linkBtn');
   function ok(){
     btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> تم`;
@@ -514,72 +594,201 @@ function copyInviteLink(){
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(url).then(ok).catch(()=>fbCopy(url,ok));
   else fbCopy(url,ok);
 }
-
 function fbCopy(text,cb){
   try{const el=document.createElement('input');el.value=text;el.style.cssText='position:fixed;top:-100px;opacity:0;';document.body.appendChild(el);el.focus();el.select();el.setSelectionRange(0,9999);document.execCommand('copy')?cb():toast(text,6000);document.body.removeChild(el);}
   catch{toast(text,6000);}
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  ★ v8: توليد رابط جديد (إبطال القديم)
+// ══════════════════════════════════════════════════════
+function generateNewLink(){document.getElementById('newLinkModal').style.display='flex';}
+function doGenerateNewLink(){
+  closeModal('newLinkModal');
+  // أرسل إشارة Kill للطرف الآخر إن كان متصلاً
+  if(conn&&conn.open){conn.send(encPL({type:'kill'},sessionPin));}
+  // دمّر الـ peer الحالي لإبطال المعرّف
+  if(conn)conn.close();
+  if(peer)peer.destroy();
+  conn=null;peer=null;myId=null;
+  hapticNuke();
+  toast('🔗 جارٍ توليد معرّف جديد...');
+  setStatus('⏳ تهيئة معرّف جديد...','#f59e0b');
+  // أنشئ peer جديد بعد ثانية
+  setTimeout(()=>{
+    initPeer();
+    toast('✅ معرّف جديد — انسخ الرابط وأرسله');
+  },800);
+}
+
+// ══════════════════════════════════════════════════════
 //  💣 مسح مشترك
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 function confirmSharedNuke(){document.getElementById('nukeModal').style.display='flex';}
 function doSharedNuke(){
   closeModal('nukeModal');
-  if(conn&&conn.open) conn.send(encPL({type:'shared_nuke'},sessionPin));
-  localNuke();hapticNuke();
-  toast('💣 تم مسح المحادثة عند الطرفين');
+  if(conn&&conn.open)conn.send(encPL({type:'shared_nuke'},sessionPin));
+  localNuke();hapticNuke();toast('💣 تم مسح المحادثة عند الطرفين');
 }
 function receiveSharedNuke(){localNuke();hapticNuke();toast('💣 تم مسح المحادثة من الطرف الآخر');}
 function localNuke(){messages=[];document.getElementById('messagesArea').innerHTML='';}
 
-// ══════════════════════════════════════════════════════════
-//  🔌 Kill-Switch — حصري للمنشئ
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  🔌 Kill-Switch
+// ══════════════════════════════════════════════════════
 function confirmKill(){document.getElementById('killModal').style.display='flex';}
-
 function doKill(){
   closeModal('killModal');
   if(conn&&conn.open){
     conn.send(encPL({type:'kill'},sessionPin));
     setTimeout(()=>{
-      if(conn)conn.close();
-      if(peer)peer.destroy(); // تعطيل المعرّف نهائياً
+      if(conn)conn.close();if(peer)peer.destroy();
       conn=null;peer=null;myId=null;
-      setStatus('⚫ تم إنهاء الجلسة','#555');
-      // ★ تنظيف شريط العنوان + إظهار واجهة 404 وهمية
       history.replaceState({},'',location.pathname);
-      show404();
-      hapticNuke();
+      show404();hapticNuke();
     },400);
-  } else {
-    if(peer)peer.destroy();
-    peer=null;myId=null;
-    setStatus('⚫ تم إنهاء الجلسة','#555');
+  }else{
+    if(peer)peer.destroy();peer=null;myId=null;
     history.replaceState({},'',location.pathname);
     show404();
   }
 }
-
 function receiveKill(){
-  hapticNuke();
-  if(conn)conn.close();conn=null;
+  hapticNuke();if(conn)conn.close();conn=null;
   history.replaceState({},'',location.pathname);
   document.getElementById('sessionEndScreen').classList.add('on');
 }
-
-// ★ واجهة 404 وهمية للمنشئ بعد Kill
 function show404(){
   document.body.innerHTML=`
-  <style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#07070e;color:white;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:10px;}</style>
-  <div style="color:rgba(255,255,255,0.15);font-size:72px;font-weight:900;">404</div>
-  <div style="color:rgba(255,255,255,0.3);font-size:13px;">Not Found</div>
-  <div style="color:rgba(255,255,255,0.1);font-size:10px;margin-top:6px;">The requested resource could not be located.</div>`;
+  <style>*{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#fff;color:#333;font-family:'Times New Roman',serif;padding:40px;}
+  h1{font-size:36px;border-bottom:1px solid #aaa;padding-bottom:10px;margin-bottom:10px;}
+  p{font-size:14px;color:#555;line-height:1.8;}
+  address{font-style:normal;font-size:12px;color:#888;border-top:1px solid #ccc;padding-top:8px;margin-top:20px;}
+  </style>
+  <h1>Not Found</h1>
+  <p>The requested URL was not found on this server.</p>
+  <p>Additionally, a 404 Not Found error was encountered while trying to use an ErrorDocument to handle the request.</p>
+  <address>Apache/2.4.57 (Debian) Server at localhost Port 80</address>`;
 }
 
-// ══════════════════════════════════════════════════════════
-//  إرسال الرسائل + حالة
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  ★ v8: إرسال الملفات بـ Chunking (16KB)
+// ══════════════════════════════════════════════════════
+const CHUNK_SIZE = 16 * 1024; // 16KB
+let receiveBuffers = {}; // { id: { meta, chunks[] } }
+
+function showTransferBar(label){
+  document.getElementById('tbLabel').textContent=label;
+  document.getElementById('tbFill').style.width='0%';
+  document.getElementById('tbPct').textContent='0%';
+  document.getElementById('transferBar').style.display='block';
+}
+function updateTransferBar(pct){
+  document.getElementById('tbFill').style.width=pct+'%';
+  document.getElementById('tbPct').textContent=Math.round(pct)+'%';
+}
+function hideTransferBar(){
+  setTimeout(()=>document.getElementById('transferBar').style.display='none',800);
+}
+function updateRemoteProgress(pl){
+  // تحديث شريط التقدم لدى المتلقي
+  showTransferBar('جارٍ الاستقبال...');
+  updateTransferBar(pl.pct);
+  if(pl.pct>=100)hideTransferBar();
+}
+
+async function sendMedia(input){
+  if(!conn||!conn.open){toast('لا يوجد اتصال نشط');return;}
+  const file=input.files[0];if(!file)return;
+  const maxMB=file.type.startsWith('video')?50:file.type.startsWith('audio')?10:10;
+  if(file.size>maxMB*1024*1024){toast(`الحد الأقصى: ${maxMB}MB`);return;}
+  const id='m'+(++msgIdCtr);
+  const fileType=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';
+
+  const arrBuf=await file.arrayBuffer();
+  const totalChunks=Math.ceil(arrBuf.byteLength/CHUNK_SIZE);
+
+  // أرسل الـ meta أولاً
+  conn.send(encPL({
+    type:'chunk_meta',id,
+    fileType,name:file.name,
+    mimeType:file.type,
+    totalChunks,size:arrBuf.byteLength
+  },sessionPin));
+
+  showTransferBar('جارٍ الإرسال...');
+  // أظهر فقاعة "جارٍ الإرسال" مؤقتة
+  const placeholderMsg={id,type:'text',text:`📎 ${file.name} — جارٍ الإرسال...`,time:Date.now(),from:'me',status:'sending'};
+  messages.push(placeholderMsg);appendMessage(placeholderMsg);
+
+  // أرسل القطع
+  for(let i=0;i<totalChunks;i++){
+    const start=i*CHUNK_SIZE, end=Math.min(start+CHUNK_SIZE,arrBuf.byteLength);
+    const chunk=arrBuf.slice(start,end);
+    conn.send(chunk);
+    const pct=Math.round(((i+1)/totalChunks)*100);
+    updateTransferBar(pct);
+    // أرسل تقدم الإرسال للطرف الآخر
+    if(i%5===0||i===totalChunks-1)
+      conn.send(encPL({type:'transfer_progress',pct},sessionPin));
+    // تأخير صغير لمنع إغراق الـ buffer
+    if(i%10===9)await new Promise(r=>setTimeout(r,10));
+  }
+  // أرسل إشارة الانتهاء
+  conn.send(encPL({type:'chunk_done',id},sessionPin));
+  hideTransferBar();
+
+  // استبدل الفقاعة المؤقتة بـ placeholder نهائي
+  const el=document.querySelector(`[data-msg-id="${id}"] p`);
+  if(el)el.textContent=`📎 ${file.name} — تم الإرسال ✓`;
+  updateMsgStatus(id,'sent');
+  input.value='';
+}
+
+function initReceiveChunks(meta){
+  receiveBuffers[meta.id]={meta,chunks:[],received:0};
+}
+
+function handleChunk(buf){
+  // أضف القطعة لآخر ملف قيد الاستقبال
+  const keys=Object.keys(receiveBuffers);
+  if(!keys.length)return;
+  const id=keys[keys.length-1];
+  const rb=receiveBuffers[id];
+  if(!rb)return;
+  const arr=buf instanceof ArrayBuffer?new Uint8Array(buf):new Uint8Array(buf.buffer);
+  rb.chunks.push(arr);
+  rb.received+=arr.byteLength;
+  const pct=(rb.received/rb.meta.size)*100;
+  showTransferBar('جارٍ الاستقبال...');
+  updateTransferBar(pct);
+}
+
+async function finalizeChunks(id){
+  const rb=receiveBuffers[id];
+  if(!rb){return;}
+  hideTransferBar();
+  // ادمج الـ chunks
+  const total=rb.chunks.reduce((s,c)=>s+c.byteLength,0);
+  const merged=new Uint8Array(total);
+  let offset=0;
+  for(const c of rb.chunks){merged.set(c,offset);offset+=c.byteLength;}
+  const blob=new Blob([merged],{type:rb.meta.mimeType||'application/octet-stream'});
+  const dataUrl=await blobToDataUrl(blob);
+  const msg={id,type:rb.meta.fileType,data:dataUrl,name:rb.meta.name,time:Date.now(),from:'peer',status:'delivered'};
+  messages.push(msg);appendMessage(msg);
+  hapticMsg();
+  delete receiveBuffers[id];
+}
+
+function blobToDataUrl(blob){
+  return new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(blob);});
+}
+
+// ══════════════════════════════════════════════════════
+//  إرسال الرسائل النصية
+// ══════════════════════════════════════════════════════
 async function sendMessage(){
   const input=document.getElementById('msgInput'),text=input.value.trim();
   if(!text)return;
@@ -592,27 +801,10 @@ async function sendMessage(){
 }
 function handleEnter(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}
 
-async function sendMedia(input){
-  if(!conn||!conn.open){toast('لا يوجد اتصال نشط');return;}
-  const file=input.files[0];if(!file)return;
-  const isVid=file.type.startsWith('video');
-  if(file.size>(isVid?15:5)*1024*1024){toast(`الحد: ${isVid?'15MB':'5MB'}`);return;}
-  const id='m'+(++msgIdCtr);
-  const reader=new FileReader();
-  reader.onload=async ev=>{
-    const b64=ev.target.result,msg={id,type:isVid?'video':'image',data:b64,name:file.name,time:Date.now(),from:'me',status:'sending'};
-    messages.push(msg);appendMessage(msg);
-    try{conn.send(encPL({id,type:msg.type,data:b64,name:file.name,time:msg.time},sessionPin));updateMsgStatus(id,'sent');}
-    catch{updateMsgStatus(id,'error');}
-  };
-  reader.readAsDataURL(file);input.value='';
-}
-
 async function receiveMessage(pl){
   const msg={...pl,from:'peer',status:'delivered'};
   messages.push(msg);appendMessage(msg);
 }
-
 function updateMsgStatus(id,status){
   const el=document.querySelector(`[data-msg-id="${id}"] .msg-status`);
   if(!el)return;
@@ -624,9 +816,9 @@ function updateMsgStatus(id,status){
 const tick1=()=>`<svg width="14" height="10" viewBox="0 0 14 10" fill="none"><path d="M1 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const tick2=()=>`<svg width="18" height="10" viewBox="0 0 18 10" fill="none"><path d="M1 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  عرض الرسائل
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 function appendMessage(msg){
   const area=document.getElementById('messagesArea'),isMe=msg.from==='me';
   const wrap=document.createElement('div');
@@ -655,9 +847,9 @@ function appendMessage(msg){
 const escH=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function autoExpand(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  تسجيل صوتي
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 let mediaRec=null,audioChunks=[];
 async function startVoice(){
   if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();return;}
@@ -668,7 +860,7 @@ async function startVoice(){
     mediaRec.onstop=async()=>{
       stream.getTracks().forEach(t=>t.stop());
       const blob=new Blob(audioChunks,{type:'audio/webm'});
-      if(blob.size>5*1024*1024){toast('الحد 5MB للصوت');return;}
+      if(blob.size>10*1024*1024){toast('الحد 10MB للصوت');return;}
       if(!conn||!conn.open){toast('لا يوجد اتصال');return;}
       const id='m'+(++msgIdCtr);
       const reader=new FileReader();
@@ -690,9 +882,9 @@ async function startVoice(){
   }catch{toast('اسمح بالوصول للميكروفون');}
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 //  عارض الوسائط
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
 function openMedia(type,src){
   const c=document.getElementById('mediaViewerContent');
   c.innerHTML=type==='image'?`<img src="${src}" style="max-width:100%;max-height:80vh;border-radius:10px;"/>`:type==='audio'?`<audio src="${src}" controls autoplay style="width:280px;"></audio>`:`<video src="${src}" style="max-width:100%;max-height:80vh;border-radius:10px;" controls autoplay></video>`;
@@ -700,9 +892,9 @@ function openMedia(type,src){
 }
 function closeMediaViewer(){document.getElementById('mediaViewer').style.display='none';}
 
-// ══════════════════════════════════════════════════════════
-//  أثر صفري عند إغلاق التبويب
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+//  أثر صفري عند الإغلاق
+// ══════════════════════════════════════════════════════
 window.addEventListener('beforeunload',()=>{
   sessionPin=null;messages=[];
   if(conn)conn.close();if(peer)peer.destroy();
