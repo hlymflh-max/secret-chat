@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#07070e"/>
+<title>محادثة سرية</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#07070e;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:white;overflow:hidden;height:100dvh;}
+button{cursor:pointer;font-family:inherit;}
+input,textarea{font-family:inherit;}
+img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none;}
+
+/* طبقة الخصوصية */
+#shield{display:none;position:fixed;inset:0;z-index:9999;
+  backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);
+  background:rgba(7,7,14,0.95);
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;}
+#shield.on{display:flex;}
+
+/* شاشة انتهاء الجلسة */
+#sessionEndScreen{display:none;position:fixed;inset:0;z-index:8000;
+  background:#07070e;align-items:center;justify-content:center;flex-direction:column;gap:16px;}
+#sessionEndScreen.on{display:flex;}
+
+/* شاشات */
+.screen{display:none;height:100dvh;flex-direction:column;}
+.screen.active{display:flex;}
+::-webkit-scrollbar{width:0;}
+
+/* Toast */
+#toast{display:none;position:fixed;bottom:110px;left:50%;transform:translateX(-50%);
+  background:rgba(22,22,34,0.97);border:1px solid rgba(255,255,255,0.1);
+  color:white;padding:10px 20px;border-radius:22px;font-size:13px;
+  z-index:600;white-space:nowrap;backdrop-filter:blur(10px);
+  transition:opacity 0.3s;pointer-events:none;}
+
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+@keyframes glow{0%,100%{box-shadow:0 0 8px rgba(124,92,252,0.3)}50%{box-shadow:0 0 22px rgba(124,92,252,0.65)}}
+@keyframes nukeAnim{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+
+.msg-status{font-size:11px;display:inline-flex;align-items:center;gap:2px;margin-right:3px;}
+.msg-status.sending{color:rgba(255,255,255,0.28);}
+.msg-status.sent{color:rgba(255,255,255,0.48);}
+.msg-status.delivered{color:#7c5cfc;}
+#msgInput{overflow:hidden;min-height:38px;max-height:120px;}
+</style>
+</head>
+<body>
+
+<!-- طبقة الخصوصية -->
+<div id="shield">
+  <div style="width:70px;height:70px;border-radius:50%;background:rgba(124,92,252,0.15);border:1px solid rgba(124,92,252,0.3);display:flex;align-items:center;justify-content:center;animation:glow 2s infinite;">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#a892fc" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  </div>
+  <p style="color:rgba(255,255,255,0.5);font-size:14px;font-weight:500;">الجلسة محمية 🔐</p>
+  <p style="color:rgba(255,255,255,0.22);font-size:11px;">ارجع للتطبيق للمتابعة</p>
+</div>
+
+<!-- شاشة انتهاء الجلسة (تظهر للمتلقي عند Kill) -->
+<div id="sessionEndScreen">
+  <div style="width:70px;height:70px;border-radius:50%;background:rgba(255,60,60,0.1);border:1px solid rgba(255,60,60,0.25);display:flex;align-items:center;justify-content:center;margin-bottom:8px;">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  </div>
+  <p style="color:rgba(255,255,255,0.7);font-size:18px;font-weight:700;">انتهت الجلسة</p>
+  <p style="color:rgba(255,255,255,0.35);font-size:12px;margin-top:4px;">تم إنهاء هذه الجلسة من الطرف الآخر</p>
+  <p style="color:rgba(255,255,255,0.2);font-size:11px;margin-top:2px;">أغلق هذه الصفحة</p>
+</div>
+
+<!-- ══════════════════ شاشة القفل ══════════════════ -->
+<div id="lockScreen" class="screen active" style="align-items:center;justify-content:center;background:linear-gradient(160deg,#07070e,#0d0d18,#07070e);padding:28px 20px;position:relative;overflow:hidden;">
+  <div style="position:absolute;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(90,60,200,0.09) 0%,transparent 70%);top:10%;left:50%;transform:translateX(-50%);pointer-events:none;"></div>
+
+  <div style="position:relative;margin-bottom:16px;">
+    <div style="width:74px;height:74px;border-radius:22px;background:linear-gradient(135deg,rgba(124,92,252,0.22),rgba(70,40,160,0.13));border:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;color:rgba(200,185,255,0.85);box-shadow:0 8px 36px rgba(100,70,220,0.16);">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </div>
+    <div style="position:absolute;bottom:-6px;left:-6px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:20px;padding:2px 7px;font-size:9px;font-weight:700;color:white;border:2px solid #07070e;">v7</div>
+  </div>
+
+  <h1 style="color:#eeeaff;font-size:21px;font-weight:700;margin-bottom:3px;">محادثة سرية</h1>
+  <p id="lockSubtitle" style="color:rgba(255,255,255,0.32);font-size:11px;margin-bottom:6px;">رمز تشفير الجلسة (6 أرقام)</p>
+  <p id="lockHint" style="color:rgba(124,92,252,0.65);font-size:10px;margin-bottom:22px;text-align:center;max-width:270px;">🔄 جلسة جديدة في كل فتح — الرمز لا يُحفظ أبداً</p>
+
+  <div id="lockDots" style="display:flex;gap:10px;margin-bottom:12px;"></div>
+  <div id="lockMsg" style="min-height:20px;margin-bottom:18px;font-size:12px;text-align:center;"></div>
+  <div id="lockPad" style="display:grid;grid-template-columns:repeat(3,68px);gap:10px;"></div>
+</div>
+
+<!-- ══════════════════ شاشة المحادثة ══════════════════ -->
+<div id="chatScreen" class="screen" style="background:#080810;">
+
+  <!-- هيدر نظيف بدون معرفات -->
+  <div style="padding:50px 14px 10px;background:rgba(8,8,18,0.98);backdrop-filter:blur(24px);border-bottom:1px solid rgba(255,255,255,0.04);">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+
+      <!-- معلومات الاتصال -->
+      <div style="display:flex;align-items:center;gap:9px;">
+        <div id="connDot" style="width:8px;height:8px;border-radius:50%;background:#555;transition:background 0.3s;flex-shrink:0;"></div>
+        <div>
+          <div style="font-size:15px;font-weight:700;color:#eeeaff;">محادثة سرية
+            <span style="font-size:9px;background:linear-gradient(135deg,#7c5cfc,#5230cc);border-radius:5px;padding:1px 5px;margin-right:3px;vertical-align:middle;">v7</span>
+          </div>
+          <div id="connStatus" style="font-size:10px;color:rgba(255,255,255,0.35);">⏳ تهيئة...</div>
+        </div>
+      </div>
+
+      <!-- أزرار الهيدر -->
+      <div style="display:flex;gap:6px;align-items:center;">
+
+        <!-- زر نسخ الرابط — يظهر للمنشئ فقط -->
+        <button id="linkBtn" onclick="copyInviteLink()" title="نسخ رابط الدعوة"
+          style="display:none;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.22);border-radius:9px;padding:7px 10px;color:#4ade80;font-size:11px;white-space:nowrap;gap:4px;align-items:center;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          رابط
+        </button>
+
+        <!-- زر 💣 مسح مشترك — يظهر للطرفين -->
+        <button onclick="confirmSharedNuke()" title="مسح المحادثة عند الطرفين"
+          style="background:rgba(255,120,0,0.1);border:1px solid rgba(255,120,0,0.22);border-radius:9px;padding:7px 9px;color:#fb923c;font-size:14px;">
+          💣
+        </button>
+
+        <!-- زر Kill — يظهر للمنشئ فقط -->
+        <button id="killBtn" onclick="confirmKill()" title="إنهاء الجلسة نهائياً"
+          style="display:none;background:rgba(255,30,30,0.1);border:1px solid rgba(255,30,30,0.22);border-radius:9px;padding:7px 9px;color:#f87171;font-size:14px;">
+          🔌
+        </button>
+
+        <!-- قفل -->
+        <button onclick="lockApp()" title="قفل"
+          style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:9px;padding:7px 9px;color:rgba(255,255,255,0.4);font-size:13px;">
+          🔒
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- منطقة الرسائل -->
+  <div id="messagesArea" style="flex:1;overflow-y:auto;padding:10px 12px 6px;display:flex;flex-direction:column;gap:7px;"></div>
+
+  <!-- شريط الإدخال -->
+  <div style="padding:8px 12px 22px;background:rgba(8,8,18,0.98);backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,0.04);">
+    <div style="display:flex;align-items:flex-end;gap:7px;">
+
+      <!-- إرفاق -->
+      <button onclick="document.getElementById('mediaInput').click()" title="إرفاق ملف"
+        style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);border-radius:11px;padding:9px;color:rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+        </svg>
+      </button>
+
+      <!-- حقل النص -->
+      <textarea id="msgInput" placeholder="اكتب رسالة..." rows="1"
+        style="flex:1;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:13px;padding:9px 12px;color:white;font-size:14px;outline:none;resize:none;line-height:1.45;transition:border-color 0.2s;"
+        oninput="autoExpand(this)" onkeydown="handleEnter(event)"
+        onfocus="this.style.borderColor='rgba(124,92,252,0.4)'"
+        onblur="this.style.borderColor='rgba(255,255,255,0.1)'"></textarea>
+
+      <!-- ميكروفون -->
+      <button id="micBtn" onclick="startVoice()" title="رسالة صوتية"
+        style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);border-radius:11px;padding:9px;color:rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+
+      <!-- إرسال -->
+      <button onclick="sendMessage()" title="إرسال"
+        style="background:linear-gradient(135deg,#7c5cfc,#5230cc);border:none;border-radius:11px;padding:9px;color:white;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 14px rgba(100,70,220,0.4);transition:transform 0.1s;"
+        onpointerdown="this.style.transform='scale(0.9)'"
+        onpointerup="this.style.transform='scale(1)'">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <input type="file" id="mediaInput" accept="image/*,video/*" style="display:none;" onchange="sendMedia(this)"/>
+  </div>
+</div>
+
+<!-- نافذة تأكيد المسح المشترك -->
+<div id="nukeModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);align-items:flex-end;justify-content:center;padding:0 16px 32px;">
+  <div style="background:#141420;border-radius:18px;padding:22px 18px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(255,120,0,0.2);animation:slideUp 0.22s ease;">
+    <div style="font-size:36px;margin-bottom:10px;">💣</div>
+    <h3 style="margin-bottom:5px;font-size:16px;font-weight:700;">مسح مشترك</h3>
+    <p style="margin-bottom:16px;font-size:11px;color:rgba(255,165,0,0.8);line-height:1.8;">سيتم مسح الرسائل عند <strong>الطرفين معاً</strong><br/>ويبقى الاتصال نشطاً للمتابعة</p>
+    <div style="display:flex;gap:9px;">
+      <button onclick="closeModal('nukeModal')" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:white;font-size:14px;">إلغاء</button>
+      <button onclick="doSharedNuke()" style="flex:1;padding:12px;border-radius:12px;background:linear-gradient(135deg,#f97316,#c2410c);border:none;color:white;font-size:14px;font-weight:700;">مسح 💣</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تأكيد Kill -->
+<div id="killModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);align-items:flex-end;justify-content:center;padding:0 16px 32px;">
+  <div style="background:#141420;border-radius:18px;padding:22px 18px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(255,30,30,0.2);animation:slideUp 0.22s ease;">
+    <div style="font-size:36px;margin-bottom:10px;">🔌</div>
+    <h3 style="margin-bottom:5px;font-size:16px;font-weight:700;">إنهاء الجلسة نهائياً</h3>
+    <p style="margin-bottom:16px;font-size:11px;color:rgba(255,100,100,0.8);line-height:1.8;">ستظهر عند المتلقي رسالة <strong>"انتهت الجلسة"</strong><br/>ويتم تعطيل الرابط القديم نهائياً</p>
+    <div style="display:flex;gap:9px;">
+      <button onclick="closeModal('killModal')" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:white;font-size:14px;">إلغاء</button>
+      <button onclick="doKill()" style="flex:1;padding:12px;border-radius:12px;background:linear-gradient(135deg,#ef4444,#b91c1c);border:none;color:white;font-size:14px;font-weight:700;">إنهاء 🔌</button>
+    </div>
+  </div>
+</div>
+
+<!-- عارض الوسائط -->
+<div id="mediaViewer" style="display:none;position:fixed;inset:0;z-index:150;background:rgba(0,0,0,0.97);flex-direction:column;align-items:center;justify-content:center;">
+  <button onclick="closeMediaViewer()" style="position:absolute;top:50px;right:16px;background:rgba(255,255,255,0.1);border:none;border-radius:50%;width:36px;height:36px;color:white;display:flex;align-items:center;justify-content:center;z-index:10;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+  <div id="mediaViewerContent" style="max-width:100%;max-height:85vh;padding:20px;display:flex;align-items:center;justify-content:center;"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════════
+//  Anti-Leak
+// ══════════════════════════════════════════════════════════
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('dragstart',  e=>e.preventDefault());
+document.addEventListener('touchstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();},{passive:false});
+const shield=document.getElementById('shield');
+document.addEventListener('visibilitychange',()=>document.hidden?shield.classList.add('on'):shield.classList.remove('on'));
+window.addEventListener('blur', ()=>shield.classList.add('on'));
+window.addEventListener('focus',()=>shield.classList.remove('on'));
+
+// ══════════════════════════════════════════════════════════
+//  Haptic
+// ══════════════════════════════════════════════════════════
+const vib=p=>{try{if(navigator.vibrate)navigator.vibrate(p);}catch{}};
+const hapticKey  =()=>vib([8]);
+const hapticMsg  =()=>vib([12,8,12]);
+const hapticError=()=>vib([30,15,30]);
+const hapticOk   =()=>vib([8,5,8]);
+const hapticNuke =()=>vib([40,20,40,20,80]);
+
+// ══════════════════════════════════════════════════════════
+//  AES-256-GCM (XOR بالرمز — نفس v6)
+// ══════════════════════════════════════════════════════════
+const ET=new TextEncoder(),DT=new TextDecoder();
+async function deriveKey(pin,salt){
+  const km=await crypto.subtle.importKey('raw',ET.encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function encPL(data,pin){
+  const k=pin.split('').map(c=>c.charCodeAt(0)),b=ET.encode(JSON.stringify(data));
+  return btoa(String.fromCharCode(...b.map((x,i)=>x^k[i%k.length])));
+}
+function decPL(b64,pin){
+  const k=pin.split('').map(c=>c.charCodeAt(0)),b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  return JSON.parse(DT.decode(b.map((x,i)=>x^k[i%k.length])));
+}
+
+// ══════════════════════════════════════════════════════════
+//  الحالة — كل شيء في الذاكرة (Zero-Trace)
+// ══════════════════════════════════════════════════════════
+const PIN_LEN=6;
+let sessionPin=null, messages=[], peer=null, conn=null, myId=null;
+let msgIdCtr=0;
+let isCreator=false;
+let autoConnectId=null;
+
+// ══════════════════════════════════════════════════════════
+//  v7 ★ ترميز / فك ترميز معرّف الجلسة (Base64url تمويه)
+//  المفتاح في الرابط: ?v= بدلاً من ?id=
+// ══════════════════════════════════════════════════════════
+function encodeId(rawId){
+  // Base64url — يبدو كمعرّف فيديو عشوائي
+  return btoa(unescape(encodeURIComponent(rawId)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+function decodeId(encoded){
+  // أعد المسافات المفقودة ثم فكّ Base64url
+  let s=encoded.replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length%4)s+='=';
+  return decodeURIComponent(escape(atob(s)));
+}
+
+// ══════════════════════════════════════════════════════════
+//  v7 ★ كشف التشغيل المحلي وإدارة رابط الاستضافة
+// ══════════════════════════════════════════════════════════
+const LS_HOST_KEY='__sc_host__';
+
+function isLocalFile(){
+  const p=location.protocol;
+  return p==='file:'||p==='content:';
+}
+
+function getBaseHost(){
+  if(!isLocalFile()){
+    // تشغيل من خادم — استخدم الـ origin مباشرة
+    return location.origin+location.pathname;
+  }
+  // ملف محلي — ابحث عن الرابط المحفوظ
+  return localStorage.getItem(LS_HOST_KEY)||null;
+}
+
+function askForHostUrl(){
+  // يُستدعى مرة واحدة فقط عند أول ضغط على "رابط" في الملف المحلي
+  let saved=localStorage.getItem(LS_HOST_KEY);
+  if(saved)return saved;
+  const input=window.prompt(
+    '🔗 أدخل رابط الاستضافة الأساسي\n(مثال: https://yoursite.com/chat.html)\n\nسيُحفظ للاستخدامات القادمة.',
+    'https://'
+  );
+  if(input&&input.startsWith('http')){
+    const clean=input.trim().split('?')[0]; // بدون بارامترات
+    localStorage.setItem(LS_HOST_KEY,clean);
+    return clean;
+  }
+  toast('لم يتم حفظ رابط الاستضافة');
+  return null;
+}
+
+// ══════════════════════════════════════════════════════════
+//  UI مساعدات
+// ══════════════════════════════════════════════════════════
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function setStatus(t,dot='#555'){document.getElementById('connStatus').textContent=t;document.getElementById('connDot').style.background=dot;}
+function toast(msg,ms=2500){
+  const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.style.display='none',300);},ms);
+}
+function closeModal(id){document.getElementById(id).style.display='none';}
+function renderDots(id,n,color='white',total=PIN_LEN){
+  const el=document.getElementById(id);el.innerHTML='';
+  for(let i=0;i<total;i++){
+    const d=document.createElement('div'),f=i<n;
+    d.style.cssText=`width:11px;height:11px;border-radius:50%;border:2px solid ${f?color:'rgba(255,255,255,0.22)'};background:${f?color:'transparent'};transition:all 0.14s cubic-bezier(0.34,1.56,0.64,1);transform:${f?'scale(1.2)':'scale(1)'};box-shadow:${f?'0 0 8px '+color+'55':'none'};`;
+    el.appendChild(d);
+  }
+}
+function setMsg(id,t,c){const e=document.getElementById(id);e.textContent=t;e.style.color=c;}
+function buildPad(cid,onKey,onBack){
+  const keys=['1','2','3','4','5','6','7','8','9','','0','⌫'],el=document.getElementById(cid);el.innerHTML='';
+  keys.forEach(k=>{
+    if(k===''){el.appendChild(document.createElement('div'));return;}
+    const isB=k==='⌫',btn=document.createElement('button');
+    btn.style.cssText=`width:68px;height:68px;border-radius:50%;background:${isB?'transparent':'rgba(255,255,255,0.07)'};border:${isB?'none':'1px solid rgba(255,255,255,0.09)'};color:rgba(255,255,255,0.88);font-size:${isB?'14px':'22px'};font-weight:300;display:flex;align-items:center;justify-content:center;transition:transform 0.1s;`;
+    if(isB){btn.innerHTML=`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>`;btn.onclick=onBack;}
+    else{btn.textContent=k;btn.onclick=()=>onKey(k);}
+    btn.addEventListener('pointerdown',()=>btn.style.transform='scale(0.88)');
+    btn.addEventListener('pointerup',  ()=>btn.style.transform='scale(1)');
+    el.appendChild(btn);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  v7 ★ فحص الرابط — يدعم ?v= المشفر
+// ══════════════════════════════════════════════════════════
+(function checkLink(){
+  const p=new URLSearchParams(location.search);
+  const encoded=p.get('v'); // v7: المفتاح الجديد
+  if(encoded){
+    isCreator=false;
+    try{
+      autoConnectId=decodeId(encoded);
+    }catch{
+      autoConnectId=decodeURIComponent(encoded); // fallback
+    }
+    document.getElementById('lockSubtitle').textContent='أدخل رمز الجلسة للاتصال';
+    document.getElementById('lockHint').textContent='🔗 ستتصل تلقائياً بعد الدخول';
+    // ★ تنظيف شريط العنوان فوراً عند فتح الرابط
+    history.replaceState({},'',location.pathname);
+  } else {
+    isCreator=true;
+  }
+})();
+
+// ══════════════════════════════════════════════════════════
+//  شاشة القفل
+// ══════════════════════════════════════════════════════════
+let lockPin='';
+buildPad('lockPad',
+  k=>{
+    if(lockPin.length>=PIN_LEN)return;
+    hapticKey();lockPin+=k;renderDots('lockDots',lockPin.length);
+    if(lockPin.length===PIN_LEN)setTimeout(startSession,180);
+  },
+  ()=>{lockPin=lockPin.slice(0,-1);renderDots('lockDots',lockPin.length);}
+);
+renderDots('lockDots',0);
+
+function startSession(){
+  if(lockPin.length!==PIN_LEN){
+    setMsg('lockMsg','الرمز يجب أن يكون 6 أرقام','#f87171');
+    document.getElementById('lockPad').style.animation='shake 0.4s ease';
+    hapticError();
+    setTimeout(()=>{document.getElementById('lockPad').style.animation='';},400);
+    lockPin='';renderDots('lockDots',0);return;
+  }
+  sessionPin=lockPin;
+  hapticOk();
+  initPeer();
+  showScreen('chatScreen');
+  if(isCreator){
+    document.getElementById('linkBtn').style.display='inline-flex';
+    document.getElementById('killBtn').style.display='inline-flex';
+  }
+}
+
+function lockApp(){
+  sessionPin=null;messages=[];lockPin='';
+  if(conn){conn.close();conn=null;}
+  if(peer){peer.destroy();peer=null;}
+  myId=null;
+  renderDots('lockDots',0);setMsg('lockMsg','','');
+  showScreen('lockScreen');
+}
+
+// ══════════════════════════════════════════════════════════
+//  PeerJS
+// ══════════════════════════════════════════════════════════
+function initPeer(){
+  setStatus('⏳ جارٍ التهيئة...');
+  peer=new Peer(undefined,{
+    secure:true,debug:0,
+    config:{iceServers:[
+      {urls:'stun:stun.l.google.com:19302'},
+      {urls:'stun:stun1.l.google.com:19302'},
+      {urls:'stun:stun2.l.google.com:19302'},
+    ]}
+  });
+  peer.on('open',id=>{
+    myId=id;
+    setStatus('🟢 جاهز','#22c55e');
+    if(!isCreator&&autoConnectId){
+      setTimeout(()=>connectTo(autoConnectId),400);
+    }
+  });
+  peer.on('connection',c=>setupConn(c));
+  peer.on('disconnected',()=>{
+    setStatus('🔴 انقطع','#ef4444');hapticError();
+    setTimeout(()=>{if(peer&&!peer.destroyed)peer.reconnect();},2000);
+  });
+  peer.on('error',e=>{
+    hapticError();
+    setStatus('🔴 '+(e.type==='peer-unavailable'?'المعرّف غير موجود':e.type),'#ef4444');
+  });
+}
+
+function connectTo(rid){
+  if(!rid||!peer||peer.destroyed||!myId)return;
+  if(rid===myId){toast('لا يمكنك الاتصال بنفسك!');return;}
+  setStatus('⏳ جارٍ الاتصال...','#f59e0b');
+  setupConn(peer.connect(rid,{reliable:true}));
+}
+
+function setupConn(c){
+  conn=c;
+  conn.on('open',()=>{
+    setStatus('🟢 متصل 🔐','#22c55e');
+    hapticOk();
+    // ★ v7: تنظيف شريط العنوان بمجرد بدء الاتصال الفعلي
+    history.replaceState({},'',location.pathname);
+  });
+  conn.on('data',async raw=>{
+    try{
+      const pl=decPL(raw,sessionPin);
+      if(pl.type==='ack'){updateMsgStatus(pl.id,'delivered');return;}
+      if(pl.type==='shared_nuke'){receiveSharedNuke();return;}
+      if(pl.type==='kill'){receiveKill();return;}
+      if(conn&&conn.open)conn.send(encPL({type:'ack',id:pl.id},sessionPin));
+      await receiveMessage(pl);
+      hapticMsg();
+    }catch(e){console.warn(e);}
+  });
+  conn.on('close',()=>{conn=null;setStatus('⚪ انقطع','#555');hapticError();});
+  conn.on('error',()=>{setStatus('🔴 خطأ','#ef4444');hapticError();});
+}
+
+// ══════════════════════════════════════════════════════════
+//  v7 ★ رابط الدعوة الذكي
+//  - يكتشف الملف المحلي تلقائياً
+//  - يطلب رابط الاستضافة مرة واحدة فقط
+//  - يشفّر المعرّف بـ Base64url → ?v=
+// ══════════════════════════════════════════════════════════
+function copyInviteLink(){
+  if(!myId){toast('انتظر حتى يظهر المعرّف');return;}
+
+  let baseUrl;
+  if(isLocalFile()){
+    baseUrl=askForHostUrl();
+    if(!baseUrl)return;
+  } else {
+    baseUrl=location.origin+location.pathname;
+  }
+
+  // ترميز المعرّف لإخفائه (يبدو كـ token فيديو)
+  const maskedId=encodeId(myId);
+  const url=baseUrl+'?v='+maskedId;
+
+  const btn=document.getElementById('linkBtn');
+  function ok(){
+    btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> تم`;
+    toast('✓ تم نسخ رابط الدعوة');hapticOk();
+    setTimeout(()=>{btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> رابط`;},2000);
+  }
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(url).then(ok).catch(()=>fbCopy(url,ok));
+  else fbCopy(url,ok);
+}
+
+function fbCopy(text,cb){
+  try{const el=document.createElement('input');el.value=text;el.style.cssText='position:fixed;top:-100px;opacity:0;';document.body.appendChild(el);el.focus();el.select();el.setSelectionRange(0,9999);document.execCommand('copy')?cb():toast(text,6000);document.body.removeChild(el);}
+  catch{toast(text,6000);}
+}
+
+// ══════════════════════════════════════════════════════════
+//  💣 مسح مشترك
+// ══════════════════════════════════════════════════════════
+function confirmSharedNuke(){document.getElementById('nukeModal').style.display='flex';}
+function doSharedNuke(){
+  closeModal('nukeModal');
+  if(conn&&conn.open) conn.send(encPL({type:'shared_nuke'},sessionPin));
+  localNuke();hapticNuke();
+  toast('💣 تم مسح المحادثة عند الطرفين');
+}
+function receiveSharedNuke(){localNuke();hapticNuke();toast('💣 تم مسح المحادثة من الطرف الآخر');}
+function localNuke(){messages=[];document.getElementById('messagesArea').innerHTML='';}
+
+// ══════════════════════════════════════════════════════════
+//  🔌 Kill-Switch — حصري للمنشئ
+// ══════════════════════════════════════════════════════════
+function confirmKill(){document.getElementById('killModal').style.display='flex';}
+
+function doKill(){
+  closeModal('killModal');
+  if(conn&&conn.open){
+    conn.send(encPL({type:'kill'},sessionPin));
+    setTimeout(()=>{
+      if(conn)conn.close();
+      if(peer)peer.destroy(); // تعطيل المعرّف نهائياً
+      conn=null;peer=null;myId=null;
+      setStatus('⚫ تم إنهاء الجلسة','#555');
+      // ★ تنظيف شريط العنوان + إظهار واجهة 404 وهمية
+      history.replaceState({},'',location.pathname);
+      show404();
+      hapticNuke();
+    },400);
+  } else {
+    if(peer)peer.destroy();
+    peer=null;myId=null;
+    setStatus('⚫ تم إنهاء الجلسة','#555');
+    history.replaceState({},'',location.pathname);
+    show404();
+  }
+}
+
+function receiveKill(){
+  hapticNuke();
+  if(conn)conn.close();conn=null;
+  history.replaceState({},'',location.pathname);
+  document.getElementById('sessionEndScreen').classList.add('on');
+}
+
+// ★ واجهة 404 وهمية للمنشئ بعد Kill
+function show404(){
+  document.body.innerHTML=`
+  <style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#07070e;color:white;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:10px;}</style>
+  <div style="color:rgba(255,255,255,0.15);font-size:72px;font-weight:900;">404</div>
+  <div style="color:rgba(255,255,255,0.3);font-size:13px;">Not Found</div>
+  <div style="color:rgba(255,255,255,0.1);font-size:10px;margin-top:6px;">The requested resource could not be located.</div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  إرسال الرسائل + حالة
+// ══════════════════════════════════════════════════════════
+async function sendMessage(){
+  const input=document.getElementById('msgInput'),text=input.value.trim();
+  if(!text)return;
+  if(!conn||!conn.open){toast('لا يوجد اتصال نشط');return;}
+  const id='m'+(++msgIdCtr),msg={id,type:'text',text,time:Date.now(),from:'me',status:'sending'};
+  messages.push(msg);appendMessage(msg);
+  input.value='';input.style.height='auto';
+  try{conn.send(encPL({id,type:'text',text,time:msg.time},sessionPin));updateMsgStatus(id,'sent');}
+  catch{updateMsgStatus(id,'error');}
+}
+function handleEnter(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}
+
+async function sendMedia(input){
+  if(!conn||!conn.open){toast('لا يوجد اتصال نشط');return;}
+  const file=input.files[0];if(!file)return;
+  const isVid=file.type.startsWith('video');
+  if(file.size>(isVid?15:5)*1024*1024){toast(`الحد: ${isVid?'15MB':'5MB'}`);return;}
+  const id='m'+(++msgIdCtr);
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    const b64=ev.target.result,msg={id,type:isVid?'video':'image',data:b64,name:file.name,time:Date.now(),from:'me',status:'sending'};
+    messages.push(msg);appendMessage(msg);
+    try{conn.send(encPL({id,type:msg.type,data:b64,name:file.name,time:msg.time},sessionPin));updateMsgStatus(id,'sent');}
+    catch{updateMsgStatus(id,'error');}
+  };
+  reader.readAsDataURL(file);input.value='';
+}
+
+async function receiveMessage(pl){
+  const msg={...pl,from:'peer',status:'delivered'};
+  messages.push(msg);appendMessage(msg);
+}
+
+function updateMsgStatus(id,status){
+  const el=document.querySelector(`[data-msg-id="${id}"] .msg-status`);
+  if(!el)return;
+  if(status==='sent'){el.className='msg-status sent';el.innerHTML=tick1();}
+  else if(status==='delivered'){el.className='msg-status delivered';el.innerHTML=tick2();}
+  else if(status==='error'){el.className='msg-status';el.style.color='#ff6b6b';el.textContent='!';}
+  const m=messages.find(x=>x.id===id);if(m)m.status=status;
+}
+const tick1=()=>`<svg width="14" height="10" viewBox="0 0 14 10" fill="none"><path d="M1 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const tick2=()=>`<svg width="18" height="10" viewBox="0 0 18 10" fill="none"><path d="M1 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 5l3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// ══════════════════════════════════════════════════════════
+//  عرض الرسائل
+// ══════════════════════════════════════════════════════════
+function appendMessage(msg){
+  const area=document.getElementById('messagesArea'),isMe=msg.from==='me';
+  const wrap=document.createElement('div');
+  wrap.setAttribute('data-msg-id',msg.id||'');
+  wrap.style.cssText=`display:flex;justify-content:${isMe?'flex-start':'flex-end'};animation:fadeUp 0.2s ease;`;
+  const bubble=document.createElement('div');
+  const time=new Date(msg.time).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'});
+  let statusHtml='';
+  if(isMe){
+    if(msg.status==='sending') statusHtml=`<span class="msg-status sending">🕒</span>`;
+    else if(msg.status==='sent') statusHtml=`<span class="msg-status sent">${tick1()}</span>`;
+    else if(msg.status==='delivered') statusHtml=`<span class="msg-status delivered">${tick2()}</span>`;
+  }
+  bubble.style.cssText=`max-width:78%;border-radius:${isMe?'4px 16px 16px 16px':'16px 4px 16px 16px'};padding:9px 11px;background:${isMe?'rgba(124,92,252,0.17)':'rgba(255,255,255,0.07)'};border:1px solid ${isMe?'rgba(124,92,252,0.25)':'rgba(255,255,255,0.06)'};`;
+  const timeRow=`<div style="display:flex;align-items:center;justify-content:${isMe?'flex-start':'flex-end'};gap:3px;margin-top:3px;">${statusHtml}<span style="font-size:10px;color:rgba(255,255,255,0.24);">${time} 🔐</span></div>`;
+  if(msg.type==='text')
+    bubble.innerHTML=`<p style="font-size:14px;line-height:1.5;color:#f0eeff;word-break:break-word;">${escH(msg.text)}</p>${timeRow}`;
+  else if(msg.type==='image')
+    bubble.innerHTML=`<div style="border-radius:8px;overflow:hidden;max-width:210px;cursor:pointer;" onclick="openMedia('image','${msg.data}')"><img src="${msg.data}" style="width:100%;display:block;"/></div>${timeRow}`;
+  else if(msg.type==='video')
+    bubble.innerHTML=`<video src="${msg.data}" style="max-width:210px;max-height:180px;border-radius:8px;display:block;" preload="metadata" controls></video>${timeRow}`;
+  else if(msg.type==='audio')
+    bubble.innerHTML=`<audio src="${msg.data}" controls style="max-width:210px;"></audio>${timeRow}`;
+  wrap.appendChild(bubble);area.appendChild(wrap);area.scrollTop=area.scrollHeight;
+}
+const escH=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function autoExpand(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}
+
+// ══════════════════════════════════════════════════════════
+//  تسجيل صوتي
+// ══════════════════════════════════════════════════════════
+let mediaRec=null,audioChunks=[];
+async function startVoice(){
+  if(mediaRec&&mediaRec.state==='recording'){mediaRec.stop();return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec=new MediaRecorder(stream);audioChunks=[];
+    mediaRec.ondataavailable=e=>audioChunks.push(e.data);
+    mediaRec.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(audioChunks,{type:'audio/webm'});
+      if(blob.size>5*1024*1024){toast('الحد 5MB للصوت');return;}
+      if(!conn||!conn.open){toast('لا يوجد اتصال');return;}
+      const id='m'+(++msgIdCtr);
+      const reader=new FileReader();
+      reader.onload=async ev=>{
+        const msg={id,type:'audio',data:ev.target.result,time:Date.now(),from:'me',status:'sending'};
+        messages.push(msg);appendMessage(msg);
+        try{conn.send(encPL({id,type:'audio',data:ev.target.result,time:msg.time},sessionPin));updateMsgStatus(id,'sent');}
+        catch{updateMsgStatus(id,'error');}
+      };
+      reader.readAsDataURL(blob);
+      const btn=document.getElementById('micBtn');
+      btn.style.color='rgba(255,255,255,0.5)';btn.style.background='';
+    };
+    mediaRec.start();
+    const btn=document.getElementById('micBtn');
+    btn.style.color='#ff6b6b';btn.style.background='rgba(255,60,60,0.15)';
+    toast('🎙 جارٍ التسجيل — اضغط مجدداً للإيقاف');
+    hapticKey();
+  }catch{toast('اسمح بالوصول للميكروفون');}
+}
+
+// ══════════════════════════════════════════════════════════
+//  عارض الوسائط
+// ══════════════════════════════════════════════════════════
+function openMedia(type,src){
+  const c=document.getElementById('mediaViewerContent');
+  c.innerHTML=type==='image'?`<img src="${src}" style="max-width:100%;max-height:80vh;border-radius:10px;"/>`:type==='audio'?`<audio src="${src}" controls autoplay style="width:280px;"></audio>`:`<video src="${src}" style="max-width:100%;max-height:80vh;border-radius:10px;" controls autoplay></video>`;
+  document.getElementById('mediaViewer').style.display='flex';
+}
+function closeMediaViewer(){document.getElementById('mediaViewer').style.display='none';}
+
+// ══════════════════════════════════════════════════════════
+//  أثر صفري عند إغلاق التبويب
+// ══════════════════════════════════════════════════════════
+window.addEventListener('beforeunload',()=>{
+  sessionPin=null;messages=[];
+  if(conn)conn.close();if(peer)peer.destroy();
+  sessionStorage.clear();
+});
+window.addEventListener('pagehide',()=>{sessionPin=null;messages=[];sessionStorage.clear();});
+</script>
+</body>
+</html>
